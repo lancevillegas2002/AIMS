@@ -33,6 +33,12 @@ class UserFactory extends Factory
         ];
     }
 
+    /** A Super Admin test account. Factories bypass the protected flag on purpose. */
+    public function superAdmin(): static
+    {
+        return $this->state(fn (array $attributes) => ['is_super_admin' => true]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */
