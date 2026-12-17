@@ -19,6 +19,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        \Illuminate\Support\Facades\Gate::define('access-admin', fn (\App\Models\User $user) => $user->is_super_admin);
     }
 }
