@@ -1163,13 +1163,13 @@ html.dark .dt-alert svg{color:#fbbf24}
 <body>
 <div class="wrap" id="app">
   <aside class="sidebar" aria-label="Sidebar">
-    <button class="btn lg" type="button" data-soon="Dashboard" title="Boss Cargo">
+    <button class="btn lg" type="button" data-home title="Boss Cargo · Dashboard">
       <span class="logo"><svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
       <span class="two"><b>Boss Cargo</b><small>AIMS</small></span>
     </button>
     <div class="nav">
       <div class="grp-label">Platform</div>
-      <button class="btn" type="button" data-soon="Dashboard" title="Dashboard">
+      <button class="btn" type="button" data-page="dashboard" title="Dashboard">
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
         <span class="lbl">Dashboard</span>
       </button>
@@ -1211,6 +1211,14 @@ html.dark .dt-alert svg{color:#fbbf24}
         <svg viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg>
         <span class="lbl">Departments</span>
       </button>
+      <button class="btn" type="button" title="Employees" data-page="employees">
+        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="lbl">Employees</span>
+      </button>
+      <button class="btn locked" type="button" title="Locations (locked for now)" disabled aria-disabled="true">
+        <svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span class="lbl">Locations</span>
+      <svg class="lockic" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
       
     </div>
     <button class="btn lg" type="button" id="profile" aria-haspopup="menu" aria-expanded="false" title="Super Admin">
@@ -1545,7 +1553,7 @@ html.dark .dt-alert svg{color:#fbbf24}
 <div class="page" id="page-dep" hidden>
 <main id="main">
   <div class="head-row" style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
-    <div><h1>Departments</h1><p class="sub">The teams that request items. The department head is picked as the Requestor on goods receipts.</p></div>
+    <div><h1>Departments</h1><p class="sub">The teams that request items. The department head is picked from Employees and becomes the Requestor on goods receipts.</p></div>
   </div>
   <section class="kpis" id="kpis" aria-label="Department summary"></section>
   <div class="toolbar">
@@ -1838,6 +1846,755 @@ applyTheme();
 const crumb = (t,pn) => { $('.crumbs span').textContent = pn || 'Data Management'; $('.crumbs .cur').textContent = t; };
 document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeUser(); app.classList.remove('mobile-open'); if(location.hash !== '#'+b.dataset.page) location.hash = b.dataset.page; }));
 return { app, closeUser, mobile, crumb };
+})();
+</script>
+<style>
+/* ---------- Dashboard ---------- */
+#page-dash{
+  --v-series:#257de0; --v-good:#0aac23; --v-warn:#fbb315; --v-crit:#dc3c3d; --v-track:color-mix(in srgb,var(--muted) 14%,transparent);
+}
+html.dark #page-dash{ --v-series:#338ced; }
+#page-dash .d-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+#page-dash .d-acts{display:flex;gap:8px;flex-wrap:wrap}
+#page-dash .d-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media (max-width:1100px){#page-dash .d-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){#page-dash .d-kpis{grid-template-columns:1fr}}
+#page-dash .kpi{cursor:pointer;text-align:left}
+#page-dash .d-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1000px){#page-dash .d-grid{grid-template-columns:1fr}}
+#page-dash .d-card{border:1px solid var(--border);border-radius:12px;background:var(--bg);padding:16px 18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+#page-dash .d-card h3{margin:0;font-size:14px;font-weight:600}
+#page-dash .d-ch{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#page-dash .d-ch small{color:var(--muted);font-size:12px}
+#page-dash .d-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* attention list */
+#page-dash .att{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+#page-dash .att li + li{border-top:1px solid var(--border)}
+#page-dash .att button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) auto 16px;gap:10px;align-items:center;padding:10px 4px;cursor:pointer;border-radius:8px}
+#page-dash .att button:hover,#page-dash .att button:focus-visible{background:color-mix(in srgb,var(--muted) 8%,transparent)}
+#page-dash .att button:focus-visible{outline:2px solid var(--v-series);outline-offset:-2px}
+#page-dash .att button[disabled]{cursor:default}
+#page-dash .att button[disabled]:hover{background:none}
+#page-dash .att .ai svg{width:18px;height:18px;display:block}
+#page-dash .att .crit .ai{color:var(--v-crit)} #page-dash .att .warn .ai{color:#b97c00} html.dark #page-dash .att .warn .ai{color:var(--v-warn)}
+#page-dash .att .info .ai{color:var(--muted)}
+#page-dash .att b{font-weight:500;display:block;font-size:13.5px}
+#page-dash .att small{color:var(--muted);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#page-dash .att .sev{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:999px;border:1px solid var(--border);white-space:nowrap}
+#page-dash .att .crit .sev{color:var(--v-crit);border-color:color-mix(in srgb,var(--v-crit) 40%,transparent)}
+#page-dash .att .warn .sev{color:#9a6700;border-color:color-mix(in srgb,var(--v-warn) 60%,transparent)} html.dark #page-dash .att .warn .sev{color:var(--v-warn)}
+#page-dash .att .chev svg{width:14px;height:14px;color:var(--muted)}
+#page-dash .att-ok{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px;padding:8px 4px}
+#page-dash .att-ok svg{width:18px;height:18px;color:var(--v-good)}
+/* stacked status bar */
+#page-dash .sbar{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden}
+#page-dash .sbar span{display:block;height:100%;min-width:4px}
+#page-dash .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px}
+#page-dash .legend span{display:inline-flex;align-items:center;gap:6px}
+#page-dash .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+#page-dash .legend b{font-weight:600}
+/* horizontal bars */
+#page-dash .hb{display:grid;grid-template-columns:minmax(110px,150px) minmax(0,1fr) 64px;gap:8px 10px;align-items:center;font-size:13px}
+#page-dash .hb .lbl{color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#page-dash .hb .trk{height:22px;display:flex;align-items:center;cursor:default}
+#page-dash .hb .bar{height:14px;background:var(--v-series);border-radius:0 4px 4px 0;min-width:2px}
+#page-dash .hb .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+/* columns */
+#page-dash .cols{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 6px}
+#page-dash .cols .yax{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);text-align:right;height:150px;padding-bottom:0}
+#page-dash .cols .plot{position:relative;height:150px;border-bottom:1px solid var(--border);display:flex;align-items:flex-end;gap:10px;padding:0 4px}
+#page-dash .cols .plot .gl{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--muted) 25%,transparent)}
+#page-dash .cols .c{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;position:relative;cursor:default}
+#page-dash .cols .c i{display:block;width:min(36px,70%);background:var(--v-series);border-radius:4px 4px 0 0;min-height:0}
+#page-dash .cols .c em{position:absolute;font-style:normal;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+#page-dash .cols .xax{grid-column:2;display:flex;gap:10px;padding:4px 4px 0;font-size:11.5px;color:var(--muted)}
+#page-dash .cols .xax span{flex:1;text-align:center}
+/* lists */
+#page-dash .mini{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+#page-dash .mini li{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--border)}
+#page-dash .mini li:last-child{border-bottom:0}
+#page-dash .mini .mono-s{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+#page-dash .mini small{color:var(--muted);font-size:12px}
+#page-dash .tl2{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+#page-dash .tl2 li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;font-size:13px}
+#page-dash .tl2 .dt{width:8px;height:8px;border-radius:50%;background:var(--v-series);margin-top:6px}
+#page-dash .tl2 small{display:block;color:var(--muted);font-size:12px}
+#page-dash .lnk{all:unset;cursor:pointer;color:var(--v-series);font-size:12.5px;font-weight:500}
+#page-dash .lnk:hover{text-decoration:underline}
+#page-dash .lnk:focus-visible{outline:2px solid var(--v-series);outline-offset:2px;border-radius:3px}
+#page-dash .tbl-toggle{font-size:12px}
+#page-dash table.dt-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+#page-dash table.dt-tbl th,#page-dash table.dt-tbl td{padding:5px 6px;border-bottom:1px solid var(--border);text-align:left}
+#page-dash table.dt-tbl td.n,#page-dash table.dt-tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+#page-dash .vtip{position:fixed;z-index:80;pointer-events:none;background:var(--bg);border:1px solid var(--border);box-shadow:0 6px 20px rgba(0,0,0,.12);border-radius:8px;padding:7px 10px;font-size:12.5px;display:none;max-width:240px}
+#page-dash .vtip b{display:block;font-weight:600}
+#page-dash .vtip span{color:var(--muted)}
+#page-dash .note{font-size:12px;color:var(--muted);margin:0}
+</style>
+<script>
+/* ================================================================
+   Dashboard: one screen that answers "what needs me today?"
+   Everything is computed from the same data the other pages use.
+   ================================================================ */
+(() => {
+const TODAY = '2026-12-18';   // the prototype's "today" (same as the Assets page)
+const I = {
+  box:'<svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+  peso:'<svg viewBox="0 0 24 24"><path d="M7 21V3h6a5 5 0 0 1 0 10H7"/><path d="M4 7h16"/><path d="M4 10h16"/></svg>',
+  clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+  hand:'<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>',
+  alert:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>',
+  tri:'<svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+  info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+  checkC:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+  chevR:'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+  inbox:'<svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n||0).toLocaleString('en-US');
+const plural = (n,w,p) => n + ' ' + (n===1 ? w : (p || w+'s'));
+const peso = n => '₱' + Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0});
+const pesoShort = n => n>=1e6 ? '₱'+(n/1e6).toFixed(2).replace(/\.?0+$/,'')+'M' : n>=1e3 ? '₱'+Math.round(n/1e3)+'K' : '₱'+Math.round(n);
+const fmtDate = iso => new Date(iso.slice(0,10)+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+const days = (a, b) => Math.round((new Date(b.slice(0,10)+'T00:00:00') - new Date(a.slice(0,10)+'T00:00:00')) / 864e5);
+const sh = k => (window.__shared && window.__shared[k] ? window.__shared[k]() : []);
+const go = h => { location.hash = h; };
+const TYPES = {'IT Equipment':'it','Vehicles':'vehicles','Office Equipment':'office','Furniture':'furniture','Machinery & Tools':'machinery','Property & Facilities':'property','Other Assets':'other'};
+const BAD = ['In maintenance','Needs repair','Damaged'];
+
+const root = document.createElement('div'); root.className = 'page'; root.id = 'page-dash'; root.hidden = true;
+root.innerHTML = `<main id="main" style="display:flex;flex-direction:column;gap:20px">
+  <div class="d-head"><div><h1 id="dHello"></h1><p class="sub" id="dSub"></p></div>
+    <div class="d-acts"><button class="b outline sm" type="button" data-go="approvals">${I.inbox}Approval queue</button><button class="b primary sm" type="button" data-go="assets/it/receive">${I.plus}Receive stock</button></div></div>
+  <section class="d-kpis" id="dKpis" aria-label="Summary"></section>
+  <div class="d-grid">
+    <div class="d-col">
+      <section class="d-card" aria-labelledby="attH"><div class="d-ch"><h3 id="attH">Needs attention</h3><small id="attN"></small></div><ul class="att" id="att"></ul></section>
+      <section class="d-card" aria-labelledby="valH"><div class="d-ch"><h3 id="valH">Value received per month</h3><button class="lnk tbl-toggle" type="button" data-tbl="val">Show table</button></div><div id="val"></div></section>
+      <section class="d-card" aria-labelledby="actH"><div class="d-ch"><h3 id="actH">Recent activity</h3></div><ol class="tl2" id="act"></ol></section>
+    </div>
+    <div class="d-col">
+      <section class="d-card" aria-labelledby="avH"><div class="d-ch"><h3 id="avH">Tagged unit availability</h3><small id="avN"></small></div><div id="av"></div></section>
+      <section class="d-card" aria-labelledby="tyH"><div class="d-ch"><h3 id="tyH">On hand by item</h3><button class="lnk tbl-toggle" type="button" data-tbl="ty">Show table</button></div><div id="ty"></div></section>
+      <section class="d-card" aria-labelledby="dueH"><div class="d-ch"><h3 id="dueH">Due back soon</h3><button class="lnk" type="button" data-go="employees">Employees</button></div><ul class="mini" id="due"></ul></section>
+    </div>
+  </div>
+</main>
+<div class="vtip" id="vtip" role="tooltip"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>`;
+document.getElementById('page-act').before(root);
+const $ = s => root.querySelector(s);
+const showTbl = {val:false, ty:false};
+
+function toast(title, msg, kind='ok'){
+  const t = document.createElement('div'); t.className = 'toast '+kind; t.setAttribute('role','status');
+  t.innerHTML = `${kind==='bad'?I.alert:kind==='ok'?I.checkC:I.info}<div class="tb"><b>${esc(title)}</b>${msg?`<small>${esc(msg)}</small>`:''}</div>`;
+  $('#toasts').appendChild(t); setTimeout(()=>{ t.classList.add('out'); setTimeout(()=>t.remove(),200); }, 3600);
+}
+
+/* ---------- derive everything from shared data ---------- */
+function data(){
+  const rc = sh('receipts'), cat = sh('catalog'), loans = window.__loans || {}, cond = (window.__shared && window.__shared.unitCond) || (()=>null);
+  const approved = rc.filter(r=>r.status==='Approved'), pending = rc.filter(r=>r.status==='Pending approval'), rejected = rc.filter(r=>r.status==='Rejected');
+  const cost = r => r.lines.reduce((a,l)=>a+Number(l.qty||0)*Number(l.unitCost||0),0);
+  const units = [];
+  approved.forEach(r => r.lines.forEach(l => (l.tags||[]).forEach(tag => {
+    const c = cond(tag) || l.cond || 'New', L = loans[tag] && loans[tag].active;
+    units.push({tag, name:l.name, type:l.type, cond:c, loan:L, warr:l.warrantyExp||'', status: L ? 'In use' : BAD.includes(c) ? 'Unavailable' : 'Available'});
+  })));
+  const out = Object.entries(loans).filter(([,L])=>L.active).map(([tag,L])=>({tag, ...L.active, name:(units.find(u=>u.tag===tag)||{}).name||''}));
+  const overdue = out.filter(x=>x.due < TODAY), soon = out.filter(x=>x.due >= TODAY && days(TODAY, x.due) <= 14);
+  const warr = [];
+  approved.forEach(r => r.lines.forEach(l => { if(l.warrantyExp){ const d = days(TODAY, l.warrantyExp); if(d <= 90) warr.push({name:l.name, qty:l.qty, exp:l.warrantyExp, d}); } }));
+  const onHand = {};   // approved receipts are what puts stock on record
+  approved.forEach(r => r.lines.forEach(l => { onHand[l.itemId] = (onHand[l.itemId]||0) + Number(l.qty||0); }));
+  const byItem = cat.filter(c => onHand[c.id]).map(c => ({name:c.name, type:c.typeLabel, n:onHand[c.id]}));
+  const emps = sh('employees'), deps = sh('departments'), locs = sh('locations');
+  return {rc, cat, approved, pending, rejected, cost, units, out, overdue, soon, warr, onHand, byItem, emps, deps, locs,
+    oldest: pending.reduce((m,r)=>Math.max(m, days(r.date, TODAY)), 0)};
+}
+
+/* ---------- render ---------- */
+function renderAll(){
+  const D = data();
+  $('#dHello').textContent = 'Good morning, Super Admin';
+  $('#dSub').textContent = `${new Date(TODAY+'T00:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})} · Here is what needs you today.`;
+
+  const totalUnits = D.byItem.reduce((a,b)=>a+b.n,0), value = D.approved.reduce((a,r)=>a+D.cost(r),0), pv = D.pending.reduce((a,r)=>a+D.cost(r),0);
+  const K = [
+    {go:'assets/it', label:'Assets on Record', ico:'box', cls:'asset', val:fmt(totalUnits), foot:`<b>${fmt(D.units.length)}</b> tagged units · <b>${D.byItem.length}</b> catalog items in stock`},
+    {go:'assets/it', label:'Value Received', ico:'peso', cls:'cons', val:pesoShort(value), foot:`From <b>${plural(D.approved.length,'approved receipt')}</b>`},
+    {go:'approvals', label:'Awaiting Approval', ico:'clock', cls:'', val:fmt(D.pending.length), foot:`<b>${pesoShort(pv)}</b> on hold · oldest <b>${plural(D.oldest,'day')}</b>`},
+    {go:'employees', label:'Checked Out', ico:'hand', cls:D.overdue.length?'bad':'', val:fmt(D.out.length), foot:D.overdue.length ? `<b style="color:var(--v-crit)">${D.overdue.length} overdue</b> · ${D.soon.length} due in 14 days` : `${D.soon.length} due in the next 14 days`},
+  ];
+  $('#dKpis').innerHTML = K.map(k => `<button class="kpi" type="button" data-go="${k.go}" title="Open ${esc(k.label.toLowerCase())}"><div class="k-top"><span>${k.label}</span><span class="k-ico ${k.cls}">${I[k.ico]}</span></div><div class="k-val">${k.val}</div><div class="k-foot"><span>${k.foot}</span></div></button>`).join('');
+
+  /* attention list: worst first; each row says what, how many, and where to go */
+  const att = [];
+  if(D.overdue.length) att.push({sev:'crit', ico:'alert', go:'employees', t:`${plural(D.overdue.length,'asset')} overdue for return`, s:D.overdue.map(x=>`${x.tag} · ${x.borrower}, due ${fmtDate(x.due)}`).join('; ')});
+  const stale = D.pending.filter(r=>days(r.date, TODAY) >= 3);
+  if(stale.length) att.push({sev:'warn', ico:'clock', go:'approvals', t:`${plural(stale.length,'receipt')} waiting 3+ days for approval`, s:`${pesoShort(stale.reduce((a,r)=>a+D.cost(r),0))} of stock can't be used until approved`});
+  else if(D.pending.length) att.push({sev:'info', ico:'inbox', go:'approvals', t:`${plural(D.pending.length,'receipt')} awaiting approval`, s:`${pesoShort(pv)} total`});
+  const big = D.pending.filter(r=>D.cost(r) >= 500000);
+  if(big.length) att.push({sev:'warn', ico:'tri', go:'approvals', t:`${plural(big.length,'receipt')} above ₱500K ${big.length===1?'needs':'need'} a second approver`, s:big.map(r=>`${r.no} · ${pesoShort(D.cost(r))}`).join('; ')});
+  if(D.rejected.length) att.push({sev:'warn', ico:'tri', go:'approvals', t:`${plural(D.rejected.length,'receipt')} sent back for correction`, s:D.rejected.map(r=>`${r.no} · ${r.supplier}`).join('; ')});
+  const broken = D.units.filter(u=>BAD.includes(u.cond));
+  if(broken.length) att.push({sev:broken.some(u=>u.cond==='Damaged')?'crit':'warn', ico:'tri', go:'assets/it', t:`${plural(broken.length,'unit')} in repair, maintenance or damaged`, s:broken.map(u=>`${u.tag} · ${u.cond}`).join('; ')});
+  if(D.warr.length) att.push({sev:D.warr.some(w=>w.d<0)?'warn':'info', ico:'clock', go:'assets/it', t:`Warranties ending within 90 days`, s:D.warr.map(w=>`${w.name} ×${w.qty} · ${w.d<0?'ended':'ends'} ${fmtDate(w.exp)}`).join('; ')});
+  const nostock = D.cat.filter(c=>c.active && !D.onHand[c.id]);
+  if(nostock.length) att.push({sev:'info', ico:'box', go:'assets/it', t:`${plural(nostock.length,'active catalog item')} with no stock`, s:nostock.slice(0,4).map(c=>c.name).join(', ')+(nostock.length>4?` +${nostock.length-4} more`:'')});
+  const noHead = D.deps.filter(d=>d.active && !d.head);
+  if(noHead.length) att.push({sev:'warn', ico:'tri', go:'departments', t:`${plural(noHead.length,'department')} without a head`, s:noHead.map(d=>d.name).join(', ')});
+  const noCust = D.locs.filter(l=>l.active && !l.custodian);
+  if(noCust.length) att.push({sev:'info', ico:'info', go:'', t:`${plural(noCust.length,'location')} without a custodian`, s:noCust.map(l=>l.name).join(', ')+' · Locations is locked for now'});
+  const order = {crit:0, warn:1, info:2};
+  att.sort((a,b)=>order[a.sev]-order[b.sev]);
+  const SEV = {crit:'Urgent', warn:'Soon', info:'FYI'};
+  $('#attN').textContent = att.length ? `${att.filter(a=>a.sev!=='info').length} to act on · ${att.filter(a=>a.sev==='info').length} for your information` : '';
+  $('#att').innerHTML = att.length ? att.map(a => `<li class="${a.sev}"><button type="button" ${a.go?`data-go="${a.go}"`:'disabled'} title="${esc(a.s)}"><span class="ai">${I[a.ico]}</span><span style="min-width:0"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></span><span class="sev">${SEV[a.sev]}</span><span class="chev">${a.go?I.chevR:''}</span></button></li>`).join('')
+    : `<li class="att-ok">${I.checkC}Nothing needs attention right now.</li>`;
+
+  /* availability: one part-to-whole bar, status colors with labels */
+  const st = [['Available','var(--v-good)'],['In use','var(--v-series)'],['Unavailable','var(--v-crit)']].map(([k,c]) => ({k, c, n:D.units.filter(u=>u.status===k).length}));
+  const tot = D.units.length || 1;
+  $('#avN').textContent = plural(D.units.length,'unit');
+  $('#av').innerHTML = `<div class="sbar" role="img" aria-label="${st.map(s=>`${s.k} ${s.n}`).join(', ')}">${st.filter(s=>s.n).map(s=>`<span style="width:${s.n/tot*100}%;background:${s.c}" data-tip="${esc(s.k)}|${s.n} of ${D.units.length} units (${Math.round(s.n/tot*100)}%)"></span>`).join('')}</div>
+    <div class="legend">${st.map(s=>`<span><i style="background:${s.c}"></i>${s.k} <b>${s.n}</b></span>`).join('')}</div>
+    <p class="note">Only individually tagged units are counted. Bulk items are counted by quantity under On hand by item.</p>`;
+
+  /* assets by type: one series, sorted, value labels at the bar end */
+  const ty = [...D.byItem].sort((a,b)=>b.n-a.n).slice(0,8), max = Math.max(1, ...ty.map(t=>t.n));
+  $('#ty').innerHTML = !ty.length ? '<p class="note">Nothing has been approved into stock yet.</p>' : showTbl.ty
+    ? `<table class="dt-tbl"><thead><tr><th>Item</th><th>Type</th><th class="n">On hand</th></tr></thead><tbody>${ty.map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.type)}</td><td class="n">${fmt(t.n)}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="hb">${ty.map(t=>`<span class="lbl" title="${esc(t.name)}">${esc(t.name)}</span><span class="trk" data-tip="${esc(t.name)}|${fmt(t.n)} on hand · ${esc(t.type)} (${Math.round(t.n/Math.max(1,totalUnits)*100)}% of all stock)" data-go="assets/${TYPES[t.type]||'it'}" style="cursor:pointer"><span class="bar" style="width:${t.n/max*100}%"></span></span><span class="val">${fmt(t.n)}</span>`).join('')}</div>
+      ${D.byItem.length > 8 ? `<p class="note">Top 8 of ${D.byItem.length} items.</p>` : ''}`;
+  $('[data-tbl="ty"]').textContent = showTbl.ty ? 'Show chart' : 'Show table';
+
+  /* value per month: last 6 months, approved receipts only */
+  const months = []; const t0 = new Date(TODAY+'T00:00:00');
+  for(let i=5;i>=0;i--){ const d = new Date(t0.getFullYear(), t0.getMonth()-i, 1); months.push({key:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), label:d.toLocaleDateString('en-US',{month:'short'}), v:0, n:0}); }
+  D.approved.forEach(r => { const m = months.find(x=>x.key===r.date.slice(0,7)); if(m){ m.v += D.cost(r); m.n++; } });
+  const pend = months[months.length-1];
+  const top = Math.max(1, ...months.map(m=>m.v)), step = niceStep(top); let ymax = Math.ceil(top/step)*step; if(top > ymax*0.88) ymax += step;   // headroom for the value label
+  const ticks = []; for(let v=ymax; v>=0; v-=step) ticks.push(v);
+  $('#val').innerHTML = showTbl.val
+    ? `<table class="dt-tbl"><thead><tr><th>Month</th><th class="n">Receipts</th><th class="n">Value</th></tr></thead><tbody>${months.map(m=>`<tr><td>${m.label}</td><td class="n">${m.n}</td><td class="n">${peso(m.v)}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="cols"><div class="yax">${ticks.map(v=>`<span>${pesoShort(v)}</span>`).join('')}</div>
+      <div class="plot">${ticks.slice(0,-1).map(v=>`<span class="gl" style="bottom:${v/ymax*100}%"></span>`).join('')}${months.map(m=>`<span class="c" data-tip="${m.label} ${m.key.slice(0,4)}|${m.v?`${peso(m.v)} from ${plural(m.n,'approved receipt')}`:'Nothing approved'}">${m.v?`<em style="bottom:calc(${m.v/ymax*100}% + 3px)">${pesoShort(m.v)}</em>`:''}<i style="height:${m.v/ymax*100}%"></i></span>`).join('')}</div>
+      <div class="xax">${months.map(m=>`<span>${m.label}</span>`).join('')}</div></div>
+      <p class="note">${D.pending.length ? `December also has <b>${pesoShort(pv)}</b> in ${plural(D.pending.length,'receipt')} still awaiting approval, not shown here.` : ''}</p>`;
+  $('[data-tbl="val"]').textContent = showTbl.val ? 'Show chart' : 'Show table';
+
+  /* due back soon */
+  const dueList = [...D.out].sort((a,b)=>a.due.localeCompare(b.due)).slice(0,6);
+  $('#due').innerHTML = dueList.length ? dueList.map(x => { const d = days(TODAY, x.due); return `<li><span style="min-width:0"><span class="mono-s">${esc(x.tag)}</span> <small>${esc(x.name)}</small><br><small>${esc(x.borrower)} · ${esc(x.dept||'')}</small></span><small style="white-space:nowrap;${d<0?'color:var(--v-crit);font-weight:600':''}">${d<0?`${I.alert.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} ${-d}d overdue`:d===0?'Due today':`in ${d}d`}</small></li>`; }).join('')
+    : '<li><small>Nothing is checked out.</small></li>';
+
+  /* recent activity: newest receipt events */
+  const ev = D.rc.flatMap(r => r.hist.map(h => ({...h, no:r.no, id:r.id}))).sort((a,b)=>String(b.t).localeCompare(String(a.t))).slice(0,6);
+  $('#act').innerHTML = ev.map(e => `<li><span class="dt"></span><span><b style="font-weight:500">${esc(e.no)}</b> · ${esc(e.text)}<small>${esc(e.who)} · ${new Date(e.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</small></span></li>`).join('');
+}
+function niceStep(max){ const raw = max/4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw/p; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p; }
+
+/* ---------- interaction ---------- */
+root.addEventListener('click', e => {
+  const t = e.target.closest('[data-tbl]'); if(t){ showTbl[t.dataset.tbl] = !showTbl[t.dataset.tbl]; renderAll(); return; }
+  const g = e.target.closest('[data-go]'); if(g){ go(g.dataset.go); }
+});
+const tip = $('#vtip');
+root.addEventListener('mousemove', e => {
+  const m = e.target.closest('[data-tip]'); if(!m){ tip.style.display = 'none'; return; }
+  const [a,b] = m.dataset.tip.split('|'); tip.innerHTML = `<b>${esc(a)}</b><span>${esc(b)}</span>`; tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(innerWidth - w - 8, e.clientX + 12) + 'px'; tip.style.top = Math.max(8, e.clientY - h - 10) + 'px';
+});
+root.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+
+window.__pages = window.__pages || {};
+document.querySelectorAll('[data-home]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); go('dashboard'); }));
+window.__pages.dashboard = { root, label:'Dashboard', group:'Platform', show(){ renderAll(); }, reset(){ tip.style.display = 'none'; }, toast };
+})();
+</script>
+<style>
+/* ---------- Employees & Locations (shared master-data pages) ---------- */
+.mdp .tbl-wrap{overflow-x:auto}
+.mdp table{min-width:820px;table-layout:fixed}
+.mdp #tbl th,.mdp #tbl td{padding-left:12px;padding-right:12px}
+.mdp #tbl th.num,.mdp #tbl td.num{width:auto;padding-left:12px}
+.mdp #tbl th.st,.mdp #tbl td.st{width:auto}
+.mdp #tbl td.act,.mdp #tbl th.act{padding-left:0;padding-right:8px;text-align:right}
+.mdp #sheetSub.sb-sub{margin:0 0 0 2px;padding:0}
+.mdp .tree{display:flex;align-items:center;gap:6px;min-width:0}
+.mdp .tree svg{width:14px;height:14px;flex:none;color:var(--muted)}
+.mdp .md-sum{border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.mdp .md-sum h4{margin:0;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.mdp .md-sum ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.mdp .md-sum li{display:flex;justify-content:space-between;gap:12px}
+.mdp .md-sum .mono-s{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.mdp .md-warn{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted)}
+.mdp .md-warn svg{width:15px;height:15px;flex:none;margin-top:1px}
+.mdp .pill-bad{color:#dc2626;font-weight:500}
+</style>
+<script>
+/* ================================================================
+   Employees & Locations.
+   Both pages are built from one master-data page builder (master()),
+   the same layout as Departments: KPI cards, a searchable table,
+   a side sheet to view and edit, and a guarded delete.
+   ================================================================ */
+(() => {
+const I = {
+  chevR:'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>',
+  dots:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  checkC:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+  info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+  alert:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>',
+  pencil:'<svg viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+  search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  pwr:'<svg viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>',
+  users:'<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  chk:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+  box:'<svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+  pin:'<svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+  corner:'<svg viewBox="0 0 24 24"><path d="M15 10l5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>',
+  userX:'<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></svg>',
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n||0).toLocaleString('en-US');
+const plural = (n,w,p) => n + ' ' + (n===1 ? w : (p || w+'s'));
+const norm = n => String(n||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const clean = v => String(v||'').trim().replace(/\s+/g,' ');
+const TODAY = '2026-12-18';   // the prototype's "today" (same as the Assets page)
+const fmtDate = iso => iso ? new Date(iso+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '—';
+window.__shared = window.__shared || {};
+const sh = k => (window.__shared[k] ? window.__shared[k]() : []);
+const opt = (v, label, sel) => `<option value="${esc(v)}" ${sel?'selected':''}>${esc(label)}</option>`;
+
+/* ---------- the page builder ---------- */
+function master(cfg){
+  const root = document.createElement('div'); root.className = 'page mdp'; root.id = 'page-'+cfg.key; root.hidden = true;
+  root.innerHTML = `<main id="main">
+  <div class="head-row" style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
+    <div><h1>${esc(cfg.label)}</h1><p class="sub">${esc(cfg.blurb)}</p></div>
+  </div>
+  <section class="kpis" id="kpis" aria-label="${esc(cfg.label)} summary"></section>
+  <div class="toolbar">
+    <div class="search">${I.search}<input class="input" id="q" type="search" placeholder="${esc(cfg.searchPh)}" autocomplete="off" aria-label="Search"></div>
+    <button class="b soft sm" type="button" id="fltBtn" aria-haspopup="menu" aria-expanded="false"></button><button class="b ghost sm" type="button" id="fltClear" hidden>Reset<svg viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button><span id="count" hidden></span>
+    <span class="grow"></span>
+    <button class="b outline sm" type="button" id="importBtn" title="Import is not available in this prototype yet"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Import CSV</button>
+    <button class="b outline sm" type="button" id="exportBtn"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Export CSV</button>
+    <button class="b primary sm" type="button" id="addBtn">${I.plus}Add ${esc(cfg.one)}</button>
+  </div>
+  <div class="card"><div class="tbl-wrap"><table id="tbl"></table></div></div>
+</main>
+<div class="sheet-scrim" id="sheetScrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle" aria-hidden="true">
+  <div class="sh-bar"><h2 id="sheetTitle" class="sb-title"></h2><div id="sheetSub" class="sh-sub sb-sub"></div><span style="flex:1"></span><button class="icon-btn" type="button" id="xBtn" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+  <div class="sheet-b" id="pane"></div>
+  <div class="sheet-f" id="foot"></div>
+</aside>
+<div class="modal-scrim" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><div class="modal" id="dlgBody"></div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="menu" id="pop" role="menu"></div>`;
+  document.getElementById(cfg.after).after(root);
+  const $ = s => root.querySelector(s);
+  const S = {f:'', q:''}, FLS = new Set();
+  let viewing = null, F = null;
+
+  /* toasts */
+  function toast(title, msg, kind='ok', action){
+    const t = document.createElement('div'); t.className = 'toast '+kind; t.setAttribute('role','status');
+    t.innerHTML = `${kind==='ok'?I.checkC:kind==='bad'?I.alert:I.info}<div class="tb"><b>${esc(title)}</b>${msg?`<small>${esc(msg)}</small>`:''}</div>${action?`<button class="b outline xs" type="button">${esc(action.label)}</button>`:''}`;
+    const dismiss = () => { t.classList.add('out'); setTimeout(()=>t.remove(), 200); };
+    if(action) t.querySelector('button').addEventListener('click', () => { action.fn(); dismiss(); });
+    $('#toasts').appendChild(t); setTimeout(dismiss, action ? 6000 : 3600);
+  }
+
+  /* popovers */
+  const pop = $('#pop'); let popAnchor = null, popOnPick = null, popAlign = 'start';
+  function placePop(){
+    if(!popAnchor) return;
+    const r = popAnchor.getBoundingClientRect();
+    pop.style.maxHeight = ''; pop.style.minWidth = '200px';
+    const m = pop.getBoundingClientRect(), below = innerHeight - r.bottom - 12, above = r.top - 12;
+    let top, maxH = null;
+    if(m.height <= below) top = r.bottom + 4;
+    else if(below >= 220 || below >= above){ top = r.bottom + 4; maxH = below; }
+    else if(m.height <= above) top = r.top - m.height - 4;
+    else { maxH = above; top = 8; }
+    if(maxH) pop.style.maxHeight = Math.max(120, maxH) + 'px';
+    const left = popAlign==='end' ? r.right - m.width : r.left;
+    pop.style.left = Math.max(8, Math.min(left, innerWidth - m.width - 8)) + 'px'; pop.style.top = top + 'px';
+  }
+  function openPop(anchor, html, onPick, align='start', cls){
+    if(popAnchor===anchor){ closePop(); return; }
+    closePop(); Shell.closeUser();
+    pop.innerHTML = html; pop.classList.add('open'); if(cls) pop.classList.add(cls);
+    popAnchor = anchor; popOnPick = onPick; popAlign = align; anchor.setAttribute('aria-expanded','true');
+    placePop(); pop.querySelector('.item')?.focus();
+  }
+  function closePop(){ if(!popAnchor) return; pop.classList.remove('open','filter'); popAnchor.setAttribute('aria-expanded','false'); popAnchor = null; popOnPick = null; }
+  addEventListener('resize', placePop);
+  pop.addEventListener('click', e => { e.stopPropagation(); const it = e.target.closest('.item'); if(it && popOnPick) popOnPick(it); });
+  document.addEventListener('click', () => closePop());
+  ['wheel','touchmove'].forEach(ev => $('#main').addEventListener(ev, () => closePop(), {passive:true}));
+
+  /* table */
+  const rowsAll = () => cfg.rows();
+  const sBadge = a => `<span class="badge o"><span class="dot ${a?'':'off'}"></span>${a?'Active':'Inactive'}</span>`;
+  const hl = t => { t = String(t ?? ''); const e = esc(t); if(!S.q) return e; const i = t.toLowerCase().indexOf(S.q.toLowerCase()); if(i<0) return e; return esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+S.q.length))+'</mark>'+esc(t.slice(i+S.q.length)); };
+  function visible(){
+    const q = S.q.toLowerCase(), k = cfg.kpis.find(x=>x.key===S.f);
+    const list = rowsAll().filter(r => (!FLS.size || FLS.has(r.active?'Active':'Inactive')) && (!k || k.match(r)) && (!q || cfg.search(r).some(x=>String(x||'').toLowerCase().includes(q))));
+    return cfg.order(list, !!(q || k || FLS.size));
+  }
+  function renderKPIs(){
+    const a = rowsAll();
+    $('#kpis').innerHTML = cfg.kpis.map(k => `<button class="kpi ${S.f===k.key?'on':''}" type="button" data-kpi="${k.key}" aria-pressed="${S.f===k.key}" title="${S.f===k.key?'Click again to clear the selection':k.key==='all'?'Show all':'Show only: '+k.label.toLowerCase()}">
+      <div class="k-top"><span>${k.label}</span><span class="k-ico ${k.cls||''}">${I[k.ico]}</span></div><div class="k-val">${fmt(k.val(a))}</div><div class="k-foot"><span>${k.foot(a)}</span></div></button>`).join('');
+  }
+  function renderTable(){
+    const rows = visible(), all = rowsAll(), filtered = rows !== all && (S.q || S.f || FLS.size), flat = !!(S.q || S.f || FLS.size);
+    let h = `<thead><tr>${cfg.cols.map(c=>`<th class="${c.cls||''}" style="width:${c.w}">${c.label}</th>`).join('')}<th class="act" style="width:48px"><span style="position:absolute;left:-9999px">Actions</span></th></tr></thead><tbody>`;
+    if(!rows.length) h += `<tr><td colspan="${cfg.cols.length+1}"><div class="empty"><div class="e-ico">${all.length?I.search:I[cfg.ico]}</div><h4>${all.length?'Nothing matches':'No '+cfg.many+' yet'}</h4><p>${all.length?'Try clearing the filter or search.':esc(cfg.emptyText)}</p>${all.length?'<button class="b outline sm" type="button" data-act="clear">Clear filters</button>':`<button class="b primary sm" type="button" data-act="add">${I.plus}Add ${esc(cfg.one)}</button>`}</div></td></tr>`;
+    for(const r of rows) h += `<tr class="row ${viewing===r.id?'cur':''} ${r.active?'':'inactive off'}" data-id="${r.id}" tabindex="0">${cfg.cols.map(c=>`<td class="${c.cls||''}">${c.cell(r, hl, flat)}</td>`).join('')}<td class="act"><button class="icon-btn" type="button" data-rowmenu aria-haspopup="menu" aria-label="Actions for ${esc(cfg.title(r))}">${I.dots}</button></td></tr>`;
+    $('#tbl').innerHTML = h + '</tbody>';
+    renderFlt();
+    $('#count').textContent = `Showing ${rows.length} of ${plural(all.length, cfg.one.toLowerCase())}`;
+  }
+  function renderAll(){ renderKPIs(); renderTable(); }
+
+  /* sheet: view + edit in one */
+  const sheet = $('#sheet'), scrim = $('#sheetScrim');
+  function closeSheet(){ sheet.classList.remove('open','viewing'); scrim.classList.remove('open'); sheet.setAttribute('aria-hidden','true'); viewing = null; F = null; renderTable(); }
+  $('#xBtn').addEventListener('click', closeSheet); scrim.addEventListener('click', closeSheet);
+  const byId = id => rowsAll().find(x=>x.id===id);
+  function openForm(id){
+    const r = id ? byId(id) : null;
+    F = r ? {...r} : cfg.blank();
+    viewing = id; renderTable();
+    $('#sheetTitle').textContent = r ? cfg.title(r) : 'Add '+cfg.one.toLowerCase();
+    $('#sheetSub').innerHTML = '';
+    $('#pane').innerHTML = `<form id="mform" novalidate style="display:flex;flex-direction:column;gap:16px">
+      ${r ? cfg.summary(r) : `<p class="hint" style="margin:0">${esc(cfg.addHint)}</p>`}
+      ${cfg.form(F, !r)}
+      <label class="act-row"><input type="checkbox" id="mActive" ${F.active?'checked':''}><span><b>Active</b><small>${esc(cfg.activeHint)}</small></span></label></form>`;
+    $('#foot').innerHTML = r ? `<button class="b ghost sm red" type="button" data-f="del">${I.trash}Delete</button><div style="display:flex;gap:8px"><button class="b ghost sm" type="button" data-f="cancel">Cancel</button><button class="b primary sm" type="button" data-f="save">Save changes</button></div>`
+      : `<span></span><div style="display:flex;gap:8px"><button class="b ghost sm" type="button" data-f="cancel">Cancel</button><button class="b primary sm" type="button" data-f="save">Add ${esc(cfg.one.toLowerCase())}</button></div>`;
+    sheet.classList.add('open','viewing'); sheet.setAttribute('aria-hidden','false'); scrim.classList.add('open');
+    setTimeout(()=>$('#mform .input')?.focus(), 60);
+    $('#mform').addEventListener('submit', e => { e.preventDefault(); save(); });
+    $('#mform').addEventListener('input', e => { const p = $('#e_'+e.target.id); if(p){ p.innerHTML=''; e.target.removeAttribute('aria-invalid'); } });
+    cfg.wire && cfg.wire($, F);
+  }
+  function save(){
+    const {data, errs} = cfg.read($, F);
+    data.active = $('#mActive').checked;
+    root.querySelectorAll('#mform .err').forEach(p => p.innerHTML = '');
+    root.querySelectorAll('#mform [aria-invalid]').forEach(x => x.removeAttribute('aria-invalid'));
+    const bad = Object.entries(errs).filter(([,m])=>m);
+    bad.forEach(([k,m]) => { const p = $('#e_'+k); if(p) p.innerHTML = I.alert+esc(m); $('#'+k)?.setAttribute('aria-invalid','true'); });
+    if(bad.length){ $('#'+bad[0][0])?.focus(); return; }
+    if(F.id){
+      const r = byId(F.id);
+      if(r.active && !data.active){ const why = cfg.blockDeactivate(r); if(why){ toast(`Can't deactivate ${cfg.title(r)}`, why, 'bad'); $('#mActive').checked = true; return; } }
+      const before = {...r}; Object.assign(r, data); cfg.afterUpdate && cfg.afterUpdate(before, r);
+      toast(cfg.one+' updated', cfg.title(r));
+    } else { const r = cfg.add(data); toast(cfg.one+' added', cfg.addedMsg(r)); }
+    closeSheet(); renderAll();
+  }
+
+  /* delete: blocked once the record is in use, offer deactivate instead */
+  const dlg = $('#dlg');
+  function closeDlg(){ dlg.classList.remove('open'); }
+  dlg.addEventListener('click', e => { if(e.target===dlg) closeDlg(); });
+  function delDialog(id){
+    const r = byId(id), refs = cfg.refs(r), name = cfg.title(r);
+    $('#dlgBody').innerHTML = refs.length
+      ? `<h2 id="dlgTitle">${esc(name)} can't be deleted</h2><p>This ${esc(cfg.one.toLowerCase())} is in use, and deleting it would break those records:</p><ul style="margin:0 0 4px;padding-left:18px;font-size:13px;line-height:1.7">${refs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p>${r.active?'Deactivate it instead. It stays on past records but can\'t be picked on new ones.':'It is already inactive, so it is hidden from new records.'}</p>
+        <div class="modal-actions"><button class="b outline sm" type="button" data-d="cancel">${r.active?'Cancel':'Close'}</button>${r.active?`<button class="b primary sm" type="button" data-d="deact">${I.pwr}Deactivate instead</button>`:''}</div>`
+      : `<h2 id="dlgTitle">Delete ${esc(name)}?</h2><p>It isn't used anywhere yet, so nothing else is affected. This can't be undone.</p>
+        <div class="modal-actions"><button class="b outline sm" type="button" data-d="cancel">Cancel</button><button class="b danger sm" type="button" data-d="del">${I.trash}Delete</button></div>`;
+    dlg.classList.add('open');
+    $('#dlgBody').onclick = e => { const a = e.target.closest('[data-d]')?.dataset.d; if(!a) return; closeDlg();
+      if(a==='del'){ cfg.remove(r); closeSheet(); renderAll(); toast(cfg.one+' deleted', name); }
+      if(a==='deact') setActive(r, false); };
+  }
+  function setActive(r, on){
+    if(!on){ const why = cfg.blockDeactivate(r); if(why){ toast(`Can't deactivate ${cfg.title(r)}`, why, 'bad'); return; } }
+    r.active = on; if(F && F.id===r.id) closeSheet(); renderAll(); toast(`${cfg.one} ${on?'activated':'deactivated'}`, cfg.title(r));
+  }
+  $('#foot').addEventListener('click', e => { const f = e.target.closest('[data-f]')?.dataset.f; if(!f) return; if(f==='cancel') closeSheet(); if(f==='save') save(); if(f==='del') delDialog(F.id); });
+  $('#kpis').addEventListener('click', e => { const k = e.target.closest('[data-kpi]'); if(!k) return; const v = k.dataset.kpi; S.f = (S.f===v || v==='all') ? '' : v; renderKPIs(); renderTable(); });
+  $('#q').addEventListener('input', e => { S.q = e.target.value.trim(); renderTable(); });
+  $('#addBtn').addEventListener('click', () => openForm(null));
+  $('#tbl').addEventListener('click', e => {
+    const a = e.target.closest('[data-act]')?.dataset.act;
+    if(a==='clear'){ S.f=''; S.q=''; $('#q').value=''; FLS.clear(); renderAll(); return; } if(a==='add') return openForm(null);
+    const mb = e.target.closest('[data-rowmenu]'), tr = e.target.closest('tr.row');
+    if(mb && tr){ e.stopPropagation(); rowMenu(mb, tr.dataset.id); return; }
+    if(tr) openForm(tr.dataset.id);
+  });
+  function rowMenu(anchor, id){
+    const r = byId(id);
+    openPop(anchor, `<div class="mlabel">${esc(cfg.title(r))}</div>
+      <button class="item" type="button" data-v="edit">${I.pencil}<span class="sp">View and edit</span></button>
+      <button class="item" type="button" data-v="toggle">${I.pwr}<span class="sp">${r.active?'Deactivate':'Activate'}</span></button>
+      <hr><button class="item red" type="button" data-v="del">${I.trash}<span class="sp">Delete</span></button>`, it => {
+      const v = it.dataset.v; closePop();
+      if(v==='edit') openForm(id); if(v==='del') delDialog(id); if(v==='toggle') setActive(r, !r.active);
+    }, 'end');
+  }
+  $('#tbl').addEventListener('keydown', e => { if((e.key==='Enter'||e.key===' ') && e.target.matches('tr.row')){ e.preventDefault(); e.target.click(); } });
+  document.addEventListener('keydown', e => { if(root.hidden || e.key!=='Escape') return; if(dlg.classList.contains('open')) return closeDlg(); if(sheet.classList.contains('open')) closeSheet(); });
+  $('#importBtn').addEventListener('click', () => toast('Import CSV is coming soon', 'This button is a placeholder. Nothing was imported.', 'info'));
+  $('#exportBtn').addEventListener('click', () => {
+    const q = v => '"'+String(v ?? '').replace(/"/g,'""')+'"';
+    const lines = [cfg.csv.map(c=>c[0]).map(q).join(',')];
+    visible().forEach(r => lines.push(cfg.csv.map(c=>c[1](r)).map(q).join(',')));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'})); a.download = 'boss-cargo-'+cfg.key+'.csv'; document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  /* status filter */
+  let fOpen = true;
+  function renderFlt(){ const b = $('#fltBtn'); b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>Filter${FLS.size?`<span class="fcount">${FLS.size}</span>`:''}`; $('#fltClear').hidden = !FLS.size; }
+  const fDraw = () => `<button class="fsec" type="button" data-sec="st" aria-expanded="${fOpen}"><span class="flabel">Status</span>${FLS.size?`<span class="fcount">${FLS.size}</span>`:''}<span class="sp"></span>${I.chevR}</button>
+    <div class="fbody" ${fOpen?'':'hidden'}>${['Active','Inactive'].map(v=>`<button class="item" type="button" role="menuitemcheckbox" aria-checked="${FLS.has(v)}" data-v="${v}"><span class="ck">${I.check}</span><span class="sp">${v}</span><span class="k">${rowsAll().filter(x=>(x.active?'Active':'Inactive')===v).length}</span></button>`).join('')}</div>
+    <button class="fclear" type="button" data-clear ${FLS.size?'':'disabled'}>Clear filters</button>`;
+  const fRedraw = sel => { pop.innerHTML = fDraw(); placePop(); if(sel) pop.querySelector(sel)?.focus({preventScroll:true}); };
+  $('#fltBtn').addEventListener('click', e => { e.stopPropagation();
+    openPop(e.currentTarget, fDraw(), it => { const v = it.dataset.v; FLS.has(v) ? FLS.delete(v) : FLS.add(v); renderTable(); fRedraw(`[data-v="${v}"]`); }, 'start', 'filter'); pop.querySelector('.fsec')?.focus(); });
+  pop.addEventListener('click', e => {
+    if($('#fltBtn').getAttribute('aria-expanded')!=='true') return;
+    if(e.target.closest('[data-sec]')){ fOpen = !fOpen; fRedraw('[data-sec]'); return; }
+    if(e.target.closest('[data-clear]')){ FLS.clear(); renderTable(); closePop(); $('#fltBtn').focus(); }
+  });
+  $('#fltClear').addEventListener('click', () => { FLS.clear(); renderTable(); });
+
+  window.__pages = window.__pages || {};
+  window.__pages[cfg.key] = { root, label:cfg.label, show(){ renderAll(); }, reset(){ closePop(); closeSheet(); closeDlg(); }, toast };
+}
+
+/* ---------- shared lookups other pages read ---------- */
+const loans = () => Object.entries(window.__loans || {});
+const heldBy = name => loans().filter(([,L]) => L.active && L.active.borrower===name).map(([tag,L]) => ({tag, due:L.active.due}));
+const pastLoans = name => loans().reduce((a,[,L]) => a + L.history.filter(h=>h.borrower===name).length, 0);
+const rLines = () => sh('receipts').flatMap(r => r.lines.map(l => ({r, l})));
+
+/* ================= Employees ================= */
+let eseq = 1, eno = 0;
+const nextNo = () => 'EMP-' + String(++eno).padStart(4,'0');
+const mail = n => n.toLowerCase().replace(/[^a-z ]/g,'').trim().replace(/\s+/g,'.') + '@bosscargo.express';
+let emps = [
+  ['Ramon Reyes','Operations','Operations Manager','0917 555 0101'],
+  ['Paolo Rivera','Operations','Operations Supervisor','0917 555 0102'],
+  ['Jun Dela Cruz','Warehouse','Warehouse Manager','0917 555 0103'],
+  ['Ana Lim','Warehouse','Inventory Clerk','0917 555 0104'],
+  ['Mark Villanueva','Warehouse','Forklift Operator','0917 555 0105', false, 'Resigned Nov 2026. All issued assets were returned.'],
+  ['Maria Santos','IT','IT Manager','0917 555 0106'],
+  ['Liza Gomez','IT','Systems Administrator','0917 555 0107'],
+  ['Kevin Santos','IT','IT Support Specialist','0917 555 0108'],
+  ['Angela Cruz','Admin & HR','HR & Admin Manager','0917 555 0109'],
+  ['Joy Mendoza','Admin & HR','Admin Assistant','0917 555 0110'],
+  ['Patrick Lim','Finance','Finance Manager','0917 555 0111'],
+  ['Carla Reyes','Finance','Accounting Staff','0917 555 0112'],
+  ['Dennis Navarro','Fleet & Dispatch','Fleet Manager','0917 555 0113'],
+  ['Ramil Torres','Fleet & Dispatch','Driver','0917 555 0114'],
+].map(([name,dept,position,phone,active=true,notes='']) => ({id:'e'+(eseq++), no:nextNo(), name, dept, position, email:mail(name), phone, active, notes}));
+
+const headOf = name => sh('departments').filter(d => d.head===name);
+const overdue = h => h.due && h.due < TODAY;
+
+master({
+  key:'employees', after:'page-dep', label:'Employees', one:'Employee', many:'employees', ico:'users',
+  blurb:'Everyone who can borrow, hold or request assets. Borrowers, department heads and location custodians are picked from this list.',
+  searchPh:'Search name, employee no., position…', emptyText:'Add employees so assets can be checked out to a named person.',
+  addHint:'The employee no. is filled in for you. Change it to match your HR records if needed.',
+  activeHint:'Inactive employees (resigned, on leave) stay on past records but can\'t borrow or be picked on new ones.',
+  rows:() => emps,
+  title:e => e.name,
+  search:e => [e.name, e.no, e.position, e.dept, e.email],
+  order:list => [...list].sort((a,b)=>a.name.localeCompare(b.name)),
+  kpis:[
+    {key:'all', label:'Total Employees', ico:'users', val:a=>a.length, foot:a=>`Across ${plural(new Set(a.map(e=>e.dept)).size,'department')}`, match:()=>true},
+    {key:'active', label:'Active', ico:'chk', cls:'cons', val:a=>a.filter(e=>e.active).length, foot:a=>`${a.filter(e=>!e.active).length} inactive, kept on past records`, match:e=>e.active},
+    {key:'holding', label:'Holding Assets', ico:'box', cls:'asset', val:a=>a.filter(e=>heldBy(e.name).length).length, foot:a=>{ const all = a.flatMap(e=>heldBy(e.name)), od = all.filter(overdue).length; return `${plural(all.length,'asset')} checked out${od?` · <b class="pill-bad">${od} overdue</b>`:''}`; }, match:e=>heldBy(e.name).length>0},
+  ],
+  cols:[
+    {label:'Employee', w:'28%', cell:(e,hl)=>`<div class="nm">${hl(e.name)}</div><div class="ds">${hl(e.no)} · ${hl(e.position||'No position')}</div>`},
+    {label:'Department', w:'17%', cell:(e,hl)=>hl(e.dept||'—')},
+    {label:'Contact', w:'25%', cell:(e,hl)=>`<div class="ds" style="color:var(--fg);font-size:13px">${hl(e.email||'—')}</div><div class="ds">${esc(e.phone||'')}</div>`},
+    {label:'Assets held', w:'14%', cls:'num', cell:e=>{ const h = heldBy(e.name), od = h.filter(overdue).length; return h.length ? `${h.length}${od?` <span class="badge st-bad">${od} overdue</span>`:''}` : '—'; }},
+    {label:'Status', w:'12%', cls:'st', cell:e=>`<span class="badge o"><span class="dot ${e.active?'':'off'}"></span>${e.active?'Active':'Inactive'}</span>`},
+  ],
+  blank:() => ({id:null, no:'EMP-'+String(eno+1).padStart(4,'0'), name:'', dept:'', position:'', email:'', phone:'', active:true, notes:''}),
+  summary:e => {
+    const h = heldBy(e.name), heads = headOf(e.name), past = pastLoans(e.name), locs = locs_().filter(l=>l.custodian===e.name);
+    return `<div class="md-sum"><h4>Accountability</h4>
+      ${h.length ? `<ul>${h.map(x=>`<li><span class="mono-s">${esc(x.tag)}</span><span class="${overdue(x)?'pill-bad':'muted'}">${overdue(x)?'Overdue since ':'Due '}${fmtDate(x.due)}</span></li>`).join('')}</ul>` : '<span class="muted">Not holding any assets right now.</span>'}
+      ${heads.length ? `<div class="md-warn">${I.info}<span>Department head of <b>${esc(heads.map(d=>d.name).join(', '))}</b>.</span></div>` : ''}
+      ${locs.length ? `<div class="md-warn">${I.pin}<span>Custodian of <b>${esc(locs.map(l=>l.name).join(', '))}</b>.</span></div>` : ''}
+      ${past ? `<span class="muted" style="font-size:12px">${plural(past,'past checkout')} on record.</span>` : ''}</div>`;
+  },
+  form:(f) => {
+    const deps = sh('departments').filter(d => d.active || d.name===f.dept);
+    return `<div class="field"><label for="eName">Full name<span class="req">*</span></label><input class="input" id="eName" maxlength="60" value="${esc(f.name)}" placeholder="e.g. Juan Dela Cruz" autocomplete="off"><p class="err" id="e_eName"></p></div>
+      <div class="grid2"><div class="field"><label for="eNo">Employee no.<span class="req">*</span></label><input class="input" id="eNo" maxlength="12" value="${esc(f.no)}" autocomplete="off" style="text-transform:uppercase"><p class="err" id="e_eNo"></p></div>
+      <div class="field"><label for="eDept">Department<span class="req">*</span></label><select class="input" id="eDept"><option value="">Select a department…</option>${deps.map(d=>opt(d.name, d.name+(d.active?'':' (inactive)'), d.name===f.dept)).join('')}</select><p class="err" id="e_eDept"></p></div></div>
+      <div class="field"><label for="ePos">Position</label><input class="input" id="ePos" maxlength="60" value="${esc(f.position)}" placeholder="e.g. Inventory Clerk"></div>
+      <div class="grid2"><div class="field"><label for="eMail">Email</label><input class="input" id="eMail" inputmode="email" maxlength="80" value="${esc(f.email)}" placeholder="name@bosscargo.express"><p class="err" id="e_eMail"></p></div>
+      <div class="field"><label for="ePhone">Phone</label><input class="input" id="ePhone" maxlength="30" value="${esc(f.phone)}" placeholder="0917 000 0000"><p class="err" id="e_ePhone"></p></div></div>
+      <div class="field"><label for="eNotes">Notes</label><textarea class="input" id="eNotes" maxlength="200" placeholder="Optional">${esc(f.notes)}</textarea></div>`;
+  },
+  read:($, F) => {
+    const data = {name:clean($('#eName').value), no:clean($('#eNo').value).toUpperCase(), dept:$('#eDept').value, position:clean($('#ePos').value), email:clean($('#eMail').value).toLowerCase(), phone:clean($('#ePhone').value), notes:$('#eNotes').value.trim()};
+    const others = emps.filter(e=>e.id!==F.id);
+    const errs = {
+      eName: !data.name ? 'Full name is required.' : others.some(e=>norm(e.name)===norm(data.name)) ? 'An employee with this name already exists. Add a middle initial to tell them apart.' : '',
+      eNo: !data.no ? 'Employee no. is required.' : others.some(e=>e.no===data.no) ? `${data.no} already belongs to ${others.find(e=>e.no===data.no).name}.` : '',
+      eDept: !data.dept ? 'Pick the employee\'s department.' : '',
+      eMail: data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) ? 'Enter a valid email address.' : data.email && others.some(e=>e.email===data.email) ? 'This email is already used by another employee.' : '',
+      ePhone: data.phone && !/^[+()\d\s-]{7,}$/.test(data.phone) ? 'Use digits, spaces, + ( ) or - only.' : '',
+    };
+    return {data, errs};
+  },
+  add:d => { const no = d.no; const e = {id:'e'+(eseq++), ...d}; const n = Number(no.replace(/\D/g,'')); if(n > eno) eno = n; emps.push(e); return e; },
+  addedMsg:e => `${e.name} can now borrow assets and be picked as a head or custodian.`,
+  afterUpdate:(before, e) => { if(before.name !== e.name) renamePerson(before.name, e.name); },
+  blockDeactivate:e => {
+    const h = heldBy(e.name), heads = headOf(e.name).filter(d=>d.active);
+    if(h.length) return `${e.name} still holds ${plural(h.length,'asset')} (${h.map(x=>x.tag).join(', ')}). Record the return first.`;
+    if(heads.length) return `${e.name} heads ${heads.map(d=>d.name).join(', ')}. Pick a new department head first.`;
+    return '';
+  },
+  refs:e => {
+    const out = [], h = heldBy(e.name).length, past = pastLoans(e.name), heads = headOf(e.name).length, req = rLines().filter(x=>x.l.requestor===e.name).length, cust = locs_().filter(l=>l.custodian===e.name).length;
+    if(h) out.push(`Holding ${plural(h,'asset')} right now`);
+    if(past) out.push(`${plural(past,'past checkout')} in borrowing history`);
+    if(heads) out.push(`Head of ${plural(heads,'department')}`);
+    if(cust) out.push(`Custodian of ${plural(cust,'location')}`);
+    if(req) out.push(`Requestor on ${plural(req,'receipt line')}`);
+    return out;
+  },
+  remove:e => { emps = emps.filter(x=>x.id!==e.id); },
+  csv:[['Employee no.',e=>e.no],['Name',e=>e.name],['Department',e=>e.dept],['Position',e=>e.position],['Email',e=>e.email],['Phone',e=>e.phone],['Assets held',e=>heldBy(e.name).length],['Status',e=>e.active?'Active':'Inactive']],
+});
+
+/* A rename has to reach every record that stores the person's name. */
+function renamePerson(from, to){
+  sh('departments').forEach(d => { if(d.head===from) d.head = to; });
+  locs.forEach(l => { if(l.custodian===from) l.custodian = to; });
+  loans().forEach(([,L]) => { if(L.active && L.active.borrower===from) L.active.borrower = to; L.history.forEach(h => { if(h.borrower===from) h.borrower = to; }); });
+  rLines().forEach(({l}) => { if(l.requestor===from) l.requestor = to; });
+}
+
+/* ================= Locations ================= */
+const LTYPES = ['Branch','Building','Warehouse','Floor','Room','Area','Yard'];
+let lseq = 1;
+let locs = [];
+const L = (code, name, type, parentCode, custodian, address='', active=true, notes='') => locs.push({id:'loc'+(lseq++), code, name, type, parent:(locs.find(x=>x.code===parentCode)||{}).id||'', custodian, address, active, notes});
+L('HO','Pasig Head Office','Branch','','Angela Cruz','Ortigas Ave, Pasig City');
+L('HO-MOB','Main Office Building','Building','HO','Angela Cruz');
+L('HO-IT','IT Room','Room','HO-MOB','Maria Santos');
+L('HO-FIN','Finance Office','Room','HO-MOB','Patrick Lim');
+L('HO-CRA','Conference Room A','Room','HO-MOB','');
+L('HO-WH','Main Warehouse','Warehouse','HO','Jun Dela Cruz');
+L('HO-WH-RB','Receiving Bay','Area','HO-WH','Ana Lim');
+L('HO-MP','Motor Pool','Yard','HO','Dennis Navarro');
+L('HO-ANX','Old Annex Storage','Room','HO','', '', false, 'Closed after the lobby renovation. Contents moved to Main Warehouse.');
+L('CAV','Cavite Hub','Branch','','Paolo Rivera','General Trias, Cavite');
+L('CAV-WH','Cavite Warehouse','Warehouse','CAV','Paolo Rivera');
+const locs_ = () => locs;
+const lById = id => locs.find(l=>l.id===id);
+const depth = l => { let n = 0, p = lById(l.parent); while(p && n < 20){ n++; p = lById(p.parent); } return n; };
+const pathOf = l => { const parts = []; let p = l, n = 0; while(p && n < 20){ parts.unshift(p.name); p = lById(p.parent); n++; } return parts; };
+const kids = l => locs.filter(x=>x.parent===l.id);
+const descIds = l => { const out = new Set(); const walk = x => kids(x).forEach(k => { if(!out.has(k.id)){ out.add(k.id); walk(k); } }); walk(l); return out; };
+const treeOrder = list => { const ids = new Set(list.map(x=>x.id)), out = []; const walk = pid => locs.filter(x=>x.parent===pid).sort((a,b)=>a.name.localeCompare(b.name)).forEach(x => { if(ids.has(x.id)) out.push(x); walk(x.id); }); walk(''); return out; };
+const itemsAt = l => rLines().filter(({r,l:ln}) => r.status==='Approved' && ln.location===l.name).reduce((a,{l:ln})=>a+(Number(ln.qty)||0),0);
+const itemsUnder = l => [l, ...[...descIds(l)].map(lById)].reduce((a,x)=>a+itemsAt(x),0);
+const linesAt = l => rLines().filter(({l:ln}) => ln.location===l.name).length;
+
+master({
+  key:'locations', after:'page-employees', label:'Locations', one:'Location', many:'locations', ico:'pin',
+  blurb:'Branches, buildings, rooms and yards where assets are kept. Receipts and asset records pick from this list, and each location can have a custodian.',
+  searchPh:'Search name, code, custodian…', emptyText:'Add your branches and storage areas so every asset has a known place.',
+  addHint:'Put the location under its parent (for example a room inside a building) so you can see everything a branch holds.',
+  activeHint:'Inactive locations stay on past records but can\'t be picked for new receipts.',
+  rows:() => locs,
+  title:l => l.name,
+  search:l => [l.name, l.code, l.type, l.custodian, pathOf(l).join(' ')],
+  order:(list, flat) => flat ? [...list].sort((a,b)=>pathOf(a).join('/').localeCompare(pathOf(b).join('/'))) : treeOrder(list),
+  kpis:[
+    {key:'all', label:'Total Locations', ico:'pin', val:a=>a.length, foot:a=>`${plural(a.filter(l=>l.type==='Branch').length,'branch','branches')} · ${a.filter(l=>!l.active).length} inactive`, match:()=>true},
+    {key:'active', label:'Active', ico:'chk', cls:'cons', val:a=>a.filter(l=>l.active).length, foot:()=>'Can be picked on new receipts', match:l=>l.active},
+    {key:'nocust', label:'No Custodian', ico:'userX', cls:'bad', val:a=>a.filter(l=>l.active && !l.custodian).length, foot:()=>'Active places nobody is accountable for', match:l=>l.active && !l.custodian},
+  ],
+  cols:[
+    {label:'Location', w:'32%', cell:(l,hl,flat)=>{ const d = flat ? 0 : depth(l), par = pathOf(l).slice(0,-1).join(' › ');
+      return `<div class="tree" style="padding-left:${d*18}px">${d?I.corner:''}<div style="min-width:0"><div class="nm">${hl(l.name)}</div><div class="ds">${hl(l.code)}${flat&&par?' · '+esc(par):''}</div></div></div>`; }},
+    {label:'Type', w:'13%', cell:(l,hl)=>hl(l.type)},
+    {label:'Custodian', w:'21%', cell:(l,hl)=>l.custodian ? hl(l.custodian) : (l.active ? '<span class="pill-bad">Not set</span>' : '—')},
+    {label:'Items here', w:'14%', cls:'num', cell:l=>{ const own = itemsAt(l), all = itemsUnder(l); return all ? `${fmt(own)}${all>own?`<div class="ds">${fmt(all)} incl. inside</div>`:''}` : '—'; }},
+    {label:'Status', w:'12%', cls:'st', cell:l=>`<span class="badge o"><span class="dot ${l.active?'':'off'}"></span>${l.active?'Active':'Inactive'}</span>`},
+  ],
+  blank:() => ({id:null, code:'', name:'', type:'Room', parent:'', custodian:'', address:'', active:true, notes:''}),
+  summary:l => {
+    const k = kids(l), own = itemsAt(l), all = itemsUnder(l);
+    return `<div class="md-sum"><h4>${esc(pathOf(l).join(' › '))}</h4>
+      <ul><li><span>Items recorded here</span><b>${fmt(own)}</b></li>${all>own?`<li><span>Including sub-locations</span><b>${fmt(all)}</b></li>`:''}
+      <li><span>Sub-locations</span><b>${k.length}</b></li></ul>
+      ${k.length ? `<span class="muted" style="font-size:12px">${esc(k.map(x=>x.name).join(', '))}</span>` : ''}</div>`;
+  },
+  form:f => {
+    const blocked = f.id ? new Set([f.id, ...descIds(f)]) : new Set();
+    const parents = treeOrder(locs.filter(x => !blocked.has(x.id) && (x.active || x.id===f.parent)));
+    const people = sh('employees').filter(e => e.active || e.name===f.custodian);
+    return `<div class="grid2"><div class="field"><label for="lName">Location name<span class="req">*</span></label><input class="input" id="lName" maxlength="60" value="${esc(f.name)}" placeholder="e.g. Server Room" autocomplete="off"><p class="err" id="e_lName"></p></div>
+      <div class="field"><label for="lCode">Code<span class="req">*</span></label><input class="input" id="lCode" maxlength="12" value="${esc(f.code)}" placeholder="e.g. HO-SRV" autocomplete="off" style="text-transform:uppercase"><p class="err" id="e_lCode"></p></div></div>
+      <div class="grid2"><div class="field"><label for="lType">Type<span class="req">*</span></label><select class="input" id="lType">${LTYPES.map(t=>opt(t,t,t===f.type)).join('')}</select></div>
+      <div class="field"><label for="lParent">Inside</label><select class="input" id="lParent"><option value="">Top level (no parent)</option>${parents.map(p=>opt(p.id, '\u00a0\u00a0'.repeat(depth(p))+p.name, p.id===f.parent)).join('')}</select><p class="err" id="e_lParent"></p></div></div>
+      <div class="field"><label for="lCust">Custodian</label><select class="input" id="lCust"><option value="">No custodian yet</option>${people.map(e=>opt(e.name, `${e.name} · ${e.dept}`, e.name===f.custodian)).join('')}</select><p class="hint" style="margin:4px 0 0">The person accountable for what is kept here. They are asked first during a physical count.</p></div>
+      <div class="field"><label for="lAddr">Address</label><textarea class="input" id="lAddr" maxlength="160" placeholder="Needed for branches. Optional for rooms and areas.">${esc(f.address)}</textarea><p class="err" id="e_lAddr"></p></div>
+      <div class="field"><label for="lNotes">Notes</label><textarea class="input" id="lNotes" maxlength="200" placeholder="Optional">${esc(f.notes)}</textarea></div>`;
+  },
+  read:($, F) => {
+    const data = {name:clean($('#lName').value), code:clean($('#lCode').value).toUpperCase().replace(/\s/g,'-'), type:$('#lType').value, parent:$('#lParent').value, custodian:$('#lCust').value, address:$('#lAddr').value.trim(), notes:$('#lNotes').value.trim()};
+    const others = locs.filter(l=>l.id!==F.id), par = lById(data.parent);
+    const errs = {
+      lName: !data.name ? 'Location name is required.' : others.some(l=>norm(l.name)===norm(data.name)) ? `“${others.find(l=>norm(l.name)===norm(data.name)).name}” already exists. Names must be unique so records point to one place.` : '',
+      lCode: !data.code ? 'Code is required.' : others.some(l=>l.code===data.code) ? 'That code is already used.' : '',
+      lParent: data.type==='Branch' && data.parent ? 'A branch sits at the top level. Clear “Inside” or pick another type.' : par && !par.active ? 'The parent location is inactive.' : '',
+      lAddr: data.type==='Branch' && !data.address ? 'Enter the branch address.' : '',
+    };
+    return {data, errs};
+  },
+  add:d => { const l = {id:'loc'+(lseq++), ...d}; locs.push(l); return l; },
+  addedMsg:l => `${l.name} can now be picked on receipts.`,
+  afterUpdate:(before, l) => { if(before.name !== l.name) rLines().forEach(({l:ln}) => { if(ln.location===before.name) ln.location = l.name; }); },
+  blockDeactivate:l => { const k = kids(l).filter(x=>x.active); return k.length ? `${l.name} still has ${plural(k.length,'active sub-location')} (${k.map(x=>x.name).join(', ')}). Deactivate or move them first.` : ''; },
+  refs:l => {
+    const out = [], k = kids(l).length, n = linesAt(l), it = itemsAt(l);
+    if(k) out.push(`Contains ${plural(k,'sub-location')}`);
+    if(it) out.push(`${fmt(it)} received item${it===1?'':'s'} are recorded here`);
+    else if(n) out.push(`Used on ${plural(n,'receipt line')}`);
+    return out;
+  },
+  remove:l => { locs = locs.filter(x=>x.id!==l.id); },
+  csv:[['Code',l=>l.code],['Name',l=>l.name],['Type',l=>l.type],['Path',l=>pathOf(l).join(' > ')],['Custodian',l=>l.custodian],['Address',l=>l.address],['Items here',l=>itemsAt(l)],['Status',l=>l.active?'Active':'Inactive']],
+});
+
+window.__shared = Object.assign(window.__shared, {
+  employees:() => emps,
+  locations:() => locs,
+  locationOptions:() => treeOrder(locs.filter(l=>l.active)).map(l => ({name:l.name, label:pathOf(l).join(' › '), depth:depth(l)})),
+  renameDept:(from, to) => emps.forEach(e => { if(e.dept===from) e.dept = to; }),
+});
 })();
 </script>
 <script>
@@ -4853,7 +5610,7 @@ function lineHTML(l, i){
     <div class="g3">
       <div class="field"><label>Warranty expiry</label><input class="input" type="date" data-li="${i}" data-k="warrantyExp" value="${esc(l.warrantyExp)}"></div>
       <div class="field"><label>Life span (years)</label><input class="input" inputmode="numeric" data-li="${i}" data-k="life" value="${esc(l.life)}"></div>
-      <div class="field"><label>Location</label><input class="input" data-li="${i}" data-k="location" value="${esc(l.location)}" placeholder="e.g. Main Warehouse"></div>
+      <div class="field"><label>Location</label><select class="input" data-li="${i}" data-k="location"><option value="">Select a location…</option>${(()=>{ const o = window.__shared.locationOptions ? window.__shared.locationOptions() : []; const known = o.some(x=>x.name===l.location); return (l.location && !known ? `<option value="${esc(l.location)}" selected>${esc(l.location)} (not in Locations)</option>` : '') + o.map(x=>`<option value="${esc(x.name)}" ${x.name===l.location?'selected':''} title="${esc(x.label)}">${'\u00a0\u00a0'.repeat(x.depth)}${esc(x.name)}</option>`).join(''); })()}</select></div>
     </div>
     ${ind ? `<div class="field"><div class="subs-h"><span class="legend">Unit serial numbers</span><span class="hint">${l.serials.filter(s=>s.trim()).length} of ${l.serials.length} manufacturer serials entered (optional)${er.serial?` · <span class="serr">${Object.keys(er.serial).length} to fix</span>`:''}</span><button type="button" class="b ghost xs paste-btn" data-paste="${i}" aria-expanded="${!!l.pasteOpen}"><svg viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>Paste list</button></div>
       ${l.pasteOpen ? `<div class="paste-box"><textarea class="input mono" data-paste-ta="${i}" rows="5" placeholder="One serial per line, in unit order.\nLine 1 fills unit 1, line 2 fills unit 2, and so on.">${esc(l.pasteText||'')}</textarea>${l.pasteMsg?`<p class="hint pmsg">${l.pasteMsg}</p>`:''}<div class="paste-acts"><button class="b ghost xs" type="button" data-paste-cancel="${i}">Cancel</button><button class="b primary xs" type="button" data-paste-apply="${i}">Fill unit rows</button></div></div>` : ''}
@@ -5104,7 +5861,8 @@ const LTODAY = '2026-12-18';
 const addDays = (iso, d) => { const x = new Date(iso+'T00:00:00'); x.setDate(x.getDate()+d); return x.toISOString().slice(0,10); };
 const LOANS = window.__loans || (window.__loans = {});
 const loanOf = tag => LOANS[tag] || (LOANS[tag] = {active:null, history:[]});
-const PEOPLE = {'Ramon Reyes':'Operations','Maria Santos':'IT','Angela Cruz':'Admin & HR','Patrick Lim':'Finance','Dennis Navarro':'Fleet & Dispatch','Jun Dela Cruz':'Warehouse','Ana Lim':'Warehouse','Carla Reyes':'Finance','Ramil Torres':'Fleet & Dispatch','Liza Gomez':'IT','Paolo Rivera':'Operations','Kevin Santos':'IT'};
+const PEOPLE_ALL = () => Object.fromEntries((window.__shared.employees ? window.__shared.employees() : []).map(e=>[e.name, e.dept]));
+const people = () => Object.fromEntries((window.__shared.employees ? window.__shared.employees() : []).filter(e=>e.active).map(e=>[e.name, e.dept]));
 let DATA = [], viewing = null;
 /* ---------- toasts ---------- */
 function toast(title, msg, kind='ok', action){
@@ -5185,9 +5943,10 @@ const KPIS = [
   {key:'pending', label:'Pending Receipts', ico:'clock', cls:'cons', val:()=>typeReceipts().filter(r=>r.status==='Pending approval').length, foot:()=>`<span>Not in stock until approved</span>`, match:r=>r.pending>0},
 ];
 const CONDS = ['New','Good','Fair','In maintenance','Needs repair','Damaged'], UC = {'AST-2026-0002':'In maintenance','AST-2026-0009':'Needs repair','AST-2026-0013':'In maintenance','AST-2026-0015':'Damaged','AST-2026-0005':'Fair'}, UA = {'AST-2026-0001':'Ramon Reyes','AST-2026-0003':'Maria Santos','AST-2026-0004':'Angela Cruz','AST-2026-0007':'Patrick Lim','AST-2026-0008':'Dennis Navarro','AST-2026-0010':'Jun Dela Cruz','AST-2026-0011':'Maria Santos','AST-2026-0012':'Ramon Reyes','AST-2026-0017':'Angela Cruz','AST-2026-0018':'Dennis Navarro'};
+window.__shared = Object.assign(window.__shared || {}, {unitCond: tag => UC[tag]});
 if(!window.__loansSeeded){ window.__loansSeeded = true;
   const issued = new Set(receipts().filter(r=>r.status==='Approved').flatMap(r=>r.lines.flatMap(l=>l.tags||[])));   // only tags that already exist
-  Object.entries(UA).filter(([tag]) => issued.has(tag)).forEach(([tag, who], i) => { const out = addDays(LTODAY, -(3 + i*2)); loanOf(tag).active = {borrower:who, dept:PEOPLE[who]||'', out, due: i===4 ? addDays(LTODAY,-3) : addDays(out, 30), by:'Super Admin'}; });
+  Object.entries(UA).filter(([tag]) => issued.has(tag)).forEach(([tag, who], i) => { const out = addDays(LTODAY, -(3 + i*2)); loanOf(tag).active = {borrower:who, dept:PEOPLE_ALL()[who]||'', out, due: i===4 ? addDays(LTODAY,-3) : addDays(out, 30), by:'Super Admin'}; });
   loanOf('AST-2026-0001').history.push({borrower:'Liza Gomez', dept:'IT', out:'2026-10-12', due:'2026-11-12', returned:'2026-11-10', by:'Super Admin', rby:'Super Admin'});
   loanOf('AST-2026-0002').history.push({borrower:'Paolo Rivera', dept:'Operations', out:'2026-10-20', due:'2026-11-03', returned:'2026-11-05', by:'Super Admin', rby:'Super Admin'});
 }
@@ -5324,9 +6083,9 @@ function unitDetail(r, u){
         <div class="lb-a"><button class="b primary sm" type="button" data-fixok="${esc(u.tag)}">Save condition</button></div></div>
       </div>`;
   } else {
-    const ppl = Object.keys(PEOPLE).sort(), sel = XO.coWho || '';
+    const ppl = Object.keys(people()).sort(), sel = XO.coWho || '';
     sec = `<div class="loanbox"><div class="lb-h"><b>Check out this unit</b>${uStatus(u)}</div>
-      <div class="lb-f lb-f2"><div class="field"><label for="coWho">Employee<span class="req">*</span></label><select class="input" id="coWho"><option value="">Select an employee…</option>${ppl.map(p=>`<option value="${esc(p)}" ${sel===p?'selected':''}>${esc(p)}${PEOPLE[p]?' · '+esc(PEOPLE[p]):''}</option>`).join('')}</select><p class="hint" id="coDeptTxt" ${sel&&PEOPLE[sel]?'':'hidden'}>Department: <b>${esc(PEOPLE[sel]||'')}</b></p><p class="err" id="coWhoErr" hidden></p></div>
+      <div class="lb-f lb-f2"><div class="field"><label for="coWho">Employee<span class="req">*</span></label><select class="input" id="coWho"><option value="">Select an employee…</option>${ppl.map(p=>`<option value="${esc(p)}" ${sel===p?'selected':''}>${esc(p)}${PEOPLE_ALL()[p]?' · '+esc(PEOPLE_ALL()[p]):''}</option>`).join('')}</select><p class="hint" id="coDeptTxt" ${sel&&PEOPLE_ALL()[sel]?'':'hidden'}>Department: <b>${esc(PEOPLE_ALL()[sel]||'')}</b></p><p class="err" id="coWhoErr" hidden></p></div>
       <div class="field"><label for="coDue">Due back<span class="req">*</span></label><input class="input" type="date" id="coDue" value="" min="${LTODAY}"><p class="err" id="coDueErr" hidden></p></div></div>
       <div class="lb-a"><button class="b primary sm" type="button" data-co="${esc(u.tag)}">Check out</button></div></div>`;
   }
@@ -5554,7 +6313,7 @@ $('#pane').addEventListener('click', e => {
 }, true);
 $('#pane').addEventListener('keydown', e => { const tr = e.target.closest && e.target.closest('tr[data-unit]'); if(tr && e.target===tr && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); tr.click(); } });
 $('#pane').addEventListener('change', e => {
-  if(e.target.id==='coWho'){ const d = PEOPLE[e.target.value], t = $('#coDeptTxt'); XO.coWho = e.target.value; if(t){ t.hidden = !d; t.innerHTML = d ? 'Department: <b>'+esc(d)+'</b>' : ''; } const er = $('#coWhoErr'); if(er && e.target.value){ er.hidden = true; e.target.removeAttribute('aria-invalid'); } }
+  if(e.target.id==='coWho'){ const d = people()[e.target.value], t = $('#coDeptTxt'); XO.coWho = e.target.value; if(t){ t.hidden = !d; t.innerHTML = d ? 'Department: <b>'+esc(d)+'</b>' : ''; } const er = $('#coWhoErr'); if(er && e.target.value){ er.hidden = true; e.target.removeAttribute('aria-invalid'); } }
   if(e.target.id==='coDue'){ const er = $('#coDueErr'); if(er && e.target.value >= LTODAY){ er.hidden = true; e.target.removeAttribute('aria-invalid'); } }
   if(e.target.id==='rtCond' && XO.rf){ const wasBad = BAD(XO.rf.cond); XO.rf.cond = e.target.value; if(BAD(e.target.value)) XO.rf.out = 'hold'; else if(wasBad) XO.rf.out = 'ready'; XO.rf.notes = ($('#rtNotes')||{}).value||''; if(XO.rerr) delete XO.rerr.cond; openItem(viewing.id,'units',XO.unit); }
   if(e.target.name==='rtOut' && XO.rf){ XO.rf.out = e.target.value; }
@@ -5564,13 +6323,13 @@ function doCheckout(tag){
   const who = ($('#coWho').value||'').trim(), due = $('#coDue').value;
   let bad = false;
   const err = (id, inp, msg) => { const p = $('#'+id); p.hidden = !msg; p.innerHTML = msg ? I.alert + msg : ''; msg ? $('#'+inp).setAttribute('aria-invalid','true') : $('#'+inp).removeAttribute('aria-invalid'); if(msg) bad = true; };
-  err('coWhoErr', 'coWho', !who ? 'Select the employee borrowing it.' : !(who in PEOPLE) ? 'Pick someone from the employee list.' : '');
+  err('coWhoErr', 'coWho', !who ? 'Select the employee borrowing it.' : !(who in people()) ? 'Pick an active employee from the list.' : '');
   err('coDueErr', 'coDue', !due ? 'Enter the date it is due back.' : due < LTODAY ? 'The due date can’t be in the past.' : '');
-  if(bad){ ((!who || !(who in PEOPLE)) ? $('#coWho') : $('#coDue')).focus(); return; }
+  if(bad){ ((!who || !(who in people())) ? $('#coWho') : $('#coDue')).focus(); return; }
   const L = loanOf(tag), u = DATA.flatMap(x=>x.units).find(x=>x.tag===tag);
   if(L.active){ toast('Already in use', `${tag} is with ${L.active.borrower}. Record the return first.`, 'bad'); return; }
   if(u && u.status==='Unavailable'){ toast('Unavailable', `${tag} can't be checked out.`, 'bad'); return; }
-  L.active = {borrower:who, dept:PEOPLE[who]||'', out:LTODAY, due, by:'Super Admin'};
+  L.active = {borrower:who, dept:people()[who]||'', out:LTODAY, due, by:'Super Admin'};
   XO.coWho = '';
   renderAll(); toast('Checked out', `${tag} is now in use by ${who}, due back ${fmtDate(due)}.`);
 }
@@ -5854,7 +6613,7 @@ function openForm(id){
   $('#pane').innerHTML = `<form id="dform" novalidate style="display:flex;flex-direction:column;gap:16px"><p class="hint" style="margin:0">${esc(lead)}</p>
     <div class="field"><label for="dName">Department name<span class="req">*</span></label><input class="input" id="dName" maxlength="50" value="${esc(F.name)}" placeholder="e.g. Operations" autocomplete="off"><p class="err" id="eName"></p></div>
     <div class="grid2"><div class="field"><label for="dCode">Code<span class="req">*</span></label><input class="input" id="dCode" maxlength="8" value="${esc(F.code)}" placeholder="e.g. OPS" autocomplete="off" style="text-transform:uppercase"><p class="err" id="eCode"></p></div>
-    <div class="field"><label for="dHead">Department head (requestor)<span class="req">*</span></label><input class="input" id="dHead" maxlength="60" value="${esc(F.head)}" placeholder="Full name"><p class="err" id="eHead"></p></div></div>
+    <div class="field"><label for="dHead">Department head (requestor)<span class="req">*</span></label><select class="input" id="dHead"><option value="">Select an employee…</option>${(()=>{ const ppl = (window.__shared.employees ? window.__shared.employees() : []).filter(e=>e.active || e.name===F.head).sort((a,b)=>(b.dept===F.name)-(a.dept===F.name) || a.name.localeCompare(b.name)); return ppl.map(e=>`<option value="${esc(e.name)}" ${e.name===F.head?'selected':''}>${esc(e.name)} · ${esc(e.dept)}${e.active?'':' (inactive)'}</option>`).join(''); })()}</select><p class="err" id="eHead"></p></div></div>
     <div class="field"><label for="dNotes">Notes</label><textarea class="input" id="dNotes" maxlength="200" placeholder="Optional">${esc(F.notes)}</textarea></div>
     <label class="act-row"><input type="checkbox" id="dActive" ${F.active?'checked':''}><span><b>Active</b><small>Inactive departments stay on past receipts but can't be picked on new ones.</small></span></label></form>`;
   $('#foot').innerHTML = d ? `<button class="b ghost sm red" type="button" data-f="del">${I.trash}Delete</button><div style="display:flex;gap:8px"><button class="b ghost sm" type="button" data-f="cancel">Cancel</button><button class="b primary sm" type="button" data-f="save">Save changes</button></div>`
@@ -5872,11 +6631,12 @@ function save(){
   const e2 = !code ? 'Code is required.' : deps.some(d=>d.id!==F.id && d.code===code) ? 'That code is already used.' : '';
   $('#eName').innerHTML = e1 ? I.alert+esc(e1) : ''; e1 ? $('#dName').setAttribute('aria-invalid','true') : $('#dName').removeAttribute('aria-invalid');
   $('#eCode').innerHTML = e2 ? I.alert+esc(e2) : ''; e2 ? $('#dCode').setAttribute('aria-invalid','true') : $('#dCode').removeAttribute('aria-invalid');
-  const e3 = !$('#dHead').value.trim() ? 'Enter the department head.' : '';
+  const hd = (window.__shared.employees ? window.__shared.employees() : []).find(e=>e.name===$('#dHead').value);
+  const e3 = !$('#dHead').value ? 'Pick the department head from Employees.' : hd && !hd.active && hd.name!==F.head ? 'That employee is inactive.' : '';
   $('#eHead').innerHTML = e3 ? I.alert+esc(e3) : ''; e3 ? $('#dHead').setAttribute('aria-invalid','true') : $('#dHead').removeAttribute('aria-invalid');
   if(e1||e2||e3){ (e1?$('#dName'):e2?$('#dCode'):$('#dHead')).focus(); return; }
   const data = {name, code, head:$('#dHead').value.trim(), notes:$('#dNotes').value.trim(), active:$('#dActive').checked};
-  if(F.id){ const d = deps.find(x=>x.id===F.id), old = d.name; Object.assign(d, data); toast('Department updated', name); }
+  if(F.id){ const d = deps.find(x=>x.id===F.id), old = d.name; Object.assign(d, data); if(old!==name){ window.__shared.renameDept && window.__shared.renameDept(old, name); (window.__shared.receipts ? window.__shared.receipts() : []).forEach(r=>r.lines.forEach(l=>{ if(l.dept===old) l.dept = name; })); } toast('Department updated', name); }
   else { deps.push({id:nid(), ...data}); toast('Department added', `${name} can now be picked as a requestor.`); }
   closeSheet(); renderAll();
 }
@@ -6503,8 +7263,10 @@ function parse(){
     return {page: mode ? 'receipts' : 'overview', type, mode, rid, key:'assets/'+type+(mode?'/'+mode+(rid?'/'+rid:''):'')};
   }
   if(p==='departments') return {page:'departments', key:'departments'};
+  if(p==='employees') return {page:'employees', key:'employees'};
   if(p==='approvals') return {page:'approvals', key:'approvals'};
-  return {page:'suppliers', key:'suppliers'};
+  if(p==='suppliers') return {page:'suppliers', key:'suppliers'};
+  return {page:'dashboard', key:'dashboard'};
 }
 function route(){
   const {page,type,mode,rid,key} = parse(); if(key===current) return;
@@ -6522,7 +7284,7 @@ function route(){
     p.setType(TL[type]); p.show(); if(mode==='receive') p.openNew(rid); else p.api.edit(rid);
     window.__afterForm = () => { window.__afterForm = null; location.hash = 'assets/'+type; };
   }
-  else { Shell.crumb(p.label, ''); document.title = p.label + ' · Boss Cargo'; p.show(); }
+  else { Shell.crumb(p.label, p.group || ''); document.title = p.label + ' · Boss Cargo'; p.show(); }
 }
 parent.addEventListener('click', () => { if(current && current!=='suppliers'){ const open = parent.getAttribute('aria-expanded')!=='true'; parent.setAttribute('aria-expanded', open); sub.hidden = !open; } });
 addEventListener('hashchange', () => route());
